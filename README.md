@@ -1,19 +1,24 @@
-# P2S-Surv: Prototype-to-Structure Survival Prediction
+<h1 align="center">P2S-Surv: Prototype-to-Structure Survival Prediction</h1>
 
-P2S-Surv is a prototype and hypergraph learning pipeline for survival prediction from whole-slide images (WSIs). It aggregates patch representations into tissue prototypes, builds semantic and spatial hypergraphs, and predicts discrete-time survival risk with a dual-stream hypergraph neural network (HGNN).
+<p align="center">
+  <a href="supplementary/P2S-Surv_Supplementary.pdf"><img src="https://img.shields.io/badge/Supplementary-PDF-red" alt="Supplementary PDF"></a>
+  <a href="."><img src="https://img.shields.io/badge/Code-PyTorch-green" alt="Code"></a>
+</p>
 
-This directory contains the core method implementation, training entry point, and multi-agent orchestration code. Datasets, CONCH code and checkpoints, and experiment outputs must be prepared separately.
+P2S-Surv is a prototype and hypergraph learning framework for survival prediction from whole-slide images (WSIs). It aggregates patch-level representations into tissue prototypes, constructs semantic and spatial hypergraphs, and predicts discrete-time survival risk using a dual-stream hypergraph neural network (HGNN).
+
+This repository provides the core implementation of P2S-Surv, including feature extraction, prototype clustering, hypergraph construction, model training, and multi-agent orchestration. Datasets, CONCH source code and checkpoints, and experiment outputs should be prepared separately.
 
 ## Environment Setup
 
-Create the Conda environment from the included `environment.yml`:
+Create and activate the Conda environment from the included `environment.yml`:
 
 ```powershell
 conda env create -f environment.yml
 conda activate P2S-Surv
 ```
 
-If the `P2S-Surv` environment already exists and needs to be recreated, remove it before creating it again:
+If the environment already exists and needs to be recreated:
 
 ```powershell
 conda env remove -n P2S-Surv
@@ -27,14 +32,14 @@ Verify the installation:
 python -c "import torch, numpy, pandas, sklearn, scipy, PIL, tqdm; print('P2S-Surv environment is ready'); print('PyTorch:', torch.__version__); print('CUDA available:', torch.cuda.is_available())"
 ```
 
-The environment file defines the Conda and pip packages used by the source environment. It includes CUDA 11.8 packages and PyTorch 2.1.1. CUDA availability depends on the target machine's NVIDIA driver and hardware.
+The environment file specifies the Conda and pip packages from the source environment, including CUDA 11.8 packages and PyTorch 2.1.1. CUDA availability depends on the target machine's NVIDIA driver and hardware.
 
-Feature extraction also requires the CONCH implementation and its model checkpoint. Prepare those separately according to the CONCH distribution you use. The remaining stages consume the generated feature or hypergraph pickle files and do not load the CONCH model.
+Feature extraction also requires the CONCH implementation and its model checkpoint. Prepare these separately according to the CONCH distribution you use. The remaining stages consume generated feature or hypergraph pickle files and do not load the CONCH model.
 
 ## Project Structure
 
 ```text
-PSL_core/
+P2S-Surv/
 ├── extract_features.py       # CONCH patch feature extraction
 ├── cluster_prototypes.py     # OT, K-means, and GMM prototype clustering
 ├── build_hypergraphs.py      # Semantic and spatial hypergraph construction
@@ -47,23 +52,24 @@ PSL_core/
 ├── resource_scheduler.py     # GPU resource scheduling
 ├── config.example.json       # Multi-agent configuration template
 ├── environment.yml           # Conda environment specification
+├── supplementary/            # Supplementary material PDF
 └── utils/
     ├── models.py             # Dual-stream HGNN and survival prediction head
-    ├── losses.py             # Discrete-time negative log-likelihood
+    ├── losses.py              # Discrete-time negative log-likelihood
     └── survival_metrics.py   # C-index, IBS, and time-dependent AUC
 ```
 
 ## Data Preparation
 
-### Patch images and clinical labels
+### Patch Images and Clinical Labels
 
 Feature extraction reads a CSV with one row per WSI and a `wsi_name` column. Use a `patch_dir` column to specify each WSI's patch directory, or pass `--patch_root` and place each WSI's patches in a matching subdirectory. Patch filenames should include x and y coordinates as the first two underscore-separated fields, for example `1200_800.png`.
 
 Training labels require `wsi_name`, `event`, and `time` columns. Use `event=1` for an observed event and `event=0` for a censored sample.
 
-### Cross-validation splits
+### Cross-Validation Splits
 
-Each fold directory contains its train, validation, and test CSV files. `global_bins.npy` stores the discrete time boundaries for that fold.
+Each fold directory contains train, validation, and test CSV files. `global_bins.npy` stores the discrete time boundaries for that fold.
 
 ```text
 data/splits/
@@ -78,7 +84,7 @@ data/splits/
 
 Each split CSV must include `wsi_name`, `event`, and `time`. Every WSI must have a matching `.pkl` file in the hypergraph directory.
 
-### Intermediate file formats
+### Intermediate File Formats
 
 Feature pickle files contain `features` and `coords`. Prototype pickle files contain `prototypes` and `prototype_positions`. Hypergraph pickle files contain `prototypes`, `H_sem`, and `H_spa`.
 
@@ -97,7 +103,7 @@ data/
 
 Run feature extraction, prototype clustering, and hypergraph construction in order, then prepare the cross-validation splits and train the model.
 
-### 1. Extract patch features
+### 1. Extract Patch Features
 
 ```bash
 python extract_features.py \
@@ -110,7 +116,7 @@ python extract_features.py \
 
 If the CSV contains valid paths in `patch_dir`, omit `--patch_root`. Use `--device cpu` if CUDA is unavailable.
 
-### 2. Cluster prototypes
+### 2. Cluster Prototypes
 
 ```bash
 python cluster_prototypes.py \
@@ -120,9 +126,9 @@ python cluster_prototypes.py \
   --methods ot kmeans gmm
 ```
 
-The script creates a subdirectory for each configuration and writes a `search_report.json`. Use the directory listed in `best_config.config_dir` as the input to hypergraph construction.
+The script creates a subdirectory for each configuration and writes `search_report.json`. Use the directory listed in `best_config.config_dir` as the input to hypergraph construction.
 
-### 3. Build hypergraphs
+### 3. Build Hypergraphs
 
 ```bash
 python build_hypergraphs.py \
@@ -133,7 +139,7 @@ python build_hypergraphs.py \
 
 Replace `<best_configuration>` with the directory selected from the clustering report.
 
-### 4. Train the model
+### 4. Train the Model
 
 ```bash
 python train.py \
@@ -162,14 +168,12 @@ If the spatial hypergraph fallback rate is too high, the hypergraph agent can re
 
 ## Troubleshooting
 
-| Issue | What to check |
+| Issue | What to Check |
 | --- | --- |
 | WSI patches are not found | Check the CSV `patch_dir`, or confirm images exist under `--patch_root/<wsi_name>`. |
 | Prototype files are missing during graph construction | Check `best_config.config_dir` in `search_report.json` and pass that directory to `--prototype_dir`. |
-| Training reports missing hypergraphs | Confirm that each split `wsi_name` has a matching pickle file in the hypergraph directory. |
+| Training reports missing hypergraphs | Confirm each split `wsi_name` has a matching pickle file in the hypergraph directory. |
 | CUDA is unavailable | Check `torch.cuda.is_available()` and verify the installed NVIDIA driver and GPU. |
 | The orchestrated pipeline stops | Inspect `message_bus.json` and the agent logs in the corresponding `session_*` directory. |
 
 **Security:** Python pickle files can execute code during deserialization. Load only pickle files from trusted sources.
-
-
